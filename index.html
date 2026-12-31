@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>No Way — Chapter 67 | By: Frankie Nepomuceno</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050911;
+      color: #e6f1ff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #game-canvas, #fallback-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    #fallback-canvas {
+      display: none;
+    }
+    .glass {
+      background: rgba(8, 15, 26, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 232, 198, 0.22);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.55);
+    }
+    .neon-border {
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      box-shadow: 0 0 18px rgba(20, 184, 166, 0.22), inset 0 0 12px rgba(168, 85, 247, 0.12);
+    }
+    .rainbow-rim {
+      background: linear-gradient(90deg, #14b8a6, #38bdf8, #a855f7, #f43f5e, #f59e0b, #14b8a6);
+      background-size: 200% 100%;
+      animation: rimShift 7s linear infinite;
+    }
+    @keyframes rimShift {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    .scroll-thin::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scroll-thin::-webkit-scrollbar-thumb {
+      background: rgba(45, 212, 191, 0.35);
+      border-radius: 999px;
+    }
+    .modal-backdrop {
+      background: rgba(2, 6, 14, 0.62);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 3D / Fallback Canvases -->
+  <canvas id="game-canvas"></canvas>
+  <canvas id="fallback-canvas"></canvas>
+
+  <!-- Top Rainbow Accent Strip -->
+  <div class="fixed top-0 left-0 right-0 h-1 rainbow-rim z-50 pointer-events-none"></div>
+
+  <!-- HUD Layer -->
+  <div id="hud" class="fixed inset-0 pointer-events-none z-20 p-2 sm:p-4 flex flex-col justify-between">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <!-- Player Vitals & Class -->
+      <div class="glass rounded-2xl p-3 w-full sm:w-80 pointer-events-auto">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div>
+            <div class="text-[11px] uppercase tracking-widest text-teal-300 font-bold">Hume Castro</div>
+            <div class="text-xs text-slate-300">
+              <span id="hud-class" class="font-semibold text-cyan-300">Vanguard</span> •
+              Lv.<span id="hud-level" class="font-bold text-white">1</span> •
+              Floor <span id="hud-floor" class="font-bold text-amber-300">1</span>/100
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-amber-300 font-semibold">Gold: <span id="hud-gold">150</span></div>
+            <div class="text-[11px] text-purple-300 font-semibold">SP: <span id="hud-sp">1</span></div>
+          </div>
+        </div>
+
+        <!-- HP -->
+        <div class="mb-1.5">
+          <div class="flex justify-between text-[11px] text-slate-300 mb-0.5">
+            <span>HP</span><span id="hud-hp-text">220 / 220</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-900 overflow-hidden border border-white/10">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Stamina -->
+        <div class="mb-1.5">
+          <div class="flex justify-between text-[11px] text-slate-300 mb-0.5">
+            <span>Moderate Pulse (Stamina)</span><span id="hud-stamina-text">100 / 100</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-900 overflow-hidden border border-white/10">
+            <div id="hud-stamina-bar" class="h-full bg-gradient-to-r from-teal-400 to-cyan-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- XP -->
+        <div>
+          <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+            <span>XP</span><span id="hud-xp-text">0 / 100</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-900 overflow-hidden">
+            <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-purple-500 to-fuchsia-400 transition-all duration-150" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Title + Boss Bar + Mode Pills -->
+      <div class="flex flex-col items-center gap-2 pointer-events-auto">
+        <div class="glass rounded-full px-4 py-1.5 flex items-center gap-3">
+          <span class="text-xs sm:text-sm font-extrabold tracking-wide text-teal-200">NO WAY — CHAPTER 67</span>
+          <span class="hidden md:inline text-[11px] text-slate-400">By: Frankie Nepomuceno</span>
+          <span id="hud-mode-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/40 font-semibold">ACTION</span>
+          <span id="hud-endless-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 font-bold">ENDLESS</span>
+        </div>
+
+        <!-- Boss HP Bar -->
+        <div id="boss-hud" class="hidden glass rounded-xl px-4 py-2 w-72 sm:w-96 border border-rose-500/40">
+          <div class="flex justify-between text-xs font-bold text-rose-200 mb-1">
+            <span id="boss-name">Apex Meteor Predator</span>
+            <span id="boss-hp-text">1000 / 1000</span>
+          </div>
+          <div class="h-3 rounded-full bg-slate-950 overflow-hidden border border-rose-400/30">
+            <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Live Toast / Subtitle -->
+        <div id="subtitle-banner" class="hidden glass rounded-xl px-4 py-1.5 text-xs text-center text-cyan-100 max-w-md border border-cyan-400/30"></div>
+      </div>
+
+      <!-- Right Mini-map & Quick Stats -->
+      <div class="glass rounded-2xl p-2.5 pointer-events-auto flex flex-col items-center gap-1.5">
+        <canvas id="minimap-canvas" width="128" height="128" class="rounded-xl border border-teal-400/30 bg-slate-950/90"></canvas>
+        <div class="flex items-center justify-between w-full text-[11px] px-1 text-slate-300">
+          <span>Enemies: <strong id="hud-enemies" class="text-rose-300">0</strong></span>
+          <span>Kills: <strong id="hud-kills" class="text-teal-300">0</strong></span>
+        </div>
+        <div class="text-[10px] text-amber-300">Best: <strong id="hud-best">0</strong></div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls & Menu Dock -->
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <!-- Shockwave & Action Cooldowns -->
+      <div class="glass rounded-2xl p-2.5 pointer-events-auto flex flex-wrap items-center gap-2">
+        <button id="btn-shockwave" class="px-3 py-2 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-slate-950 font-extrabold text-xs hover:brightness-110 active:scale-95 transition">
+          SPACE: Shockwave <span id="sw-cd" class="ml-1 opacity-90">READY</span>
+        </button>
+        <button id="btn-mode-toggle" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-teal-200 border border-teal-500/30">
+          Right-Click / K: Tactical Mode
+        </button>
+        <button id="btn-cam-toggle" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-cyan-200 border border-cyan-500/30">
+          V: <span id="cam-label">3rd Person</span>
+        </button>
+        <button id="btn-medstim" class="px-3 py-2 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 text-xs font-semibold text-emerald-200 border border-emerald-400/30">
+          R: Med-Stim (<span id="hud-meds">2</span>)
+        </button>
+      </div>
+
+      <!-- Menus Dock -->
+      <div class="glass rounded-2xl p-2 pointer-events-auto flex flex-wrap items-center gap-1.5">
+        <button data-modal="modal-quest" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">Quests</button>
+        <button data-modal="modal-inv" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">Inventory</button>
+        <button data-modal="modal-skills" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">Skills</button>
+        <button data-modal="modal-story" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">Story Codex</button>
+        <button data-modal="modal-rig" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">8-Part Rig</button>
+        <button data-modal="modal-scores" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">High Scores</button>
+        <button data-modal="modal-audio" class="open-modal px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-medium">Voice & Audio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NPC Interaction Prompt -->
+  <div id="npc-prompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-30 glass rounded-full px-4 py-2 text-xs font-semibold text-amber-200 border border-amber-400/40 pointer-events-none">
+    Press <span class="text-white font-extrabold">E</span> to talk with <span id="npc-prompt-name">NPC</span>
+  </div>
+
+  <!-- Touch Controls (Mobile/Tablet) -->
+  <div class="fixed bottom-24 right-3 z-20 flex md:hidden flex-col gap-2 pointer-events-auto">
+    <button id="touch-atk" class="w-14 h-14 rounded-full bg-teal-500/80 text-slate-950 font-black text-xs shadow-lg">ATK</button>
+    <button id="touch-sw" class="w-14 h-14 rounded-full bg-fuchsia-500/80 text-white font-black text-xs shadow-lg">WAVE</button>
+  </div>
+
+  <!-- Opening Briefing Modal -->
+  <div id="modal-start" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto scroll-thin">
+      <div class="text-xs uppercase tracking-[0.25em] text-teal-300 font-bold mb-1">April 23, 2017 • Chapter 67</div>
+      <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">No Way</h1>
+      <p class="text-sm text-slate-300 mt-1">By: <span class="text-teal-300 font-semibold">Frankie Nepomuceno</span> — 3D Action-RPG with Articulated Rig, Endless Levels 1–100, AI Mixed Asian &amp; Dr. Doom Voice Narration.</p>
+
+      <div class="grid sm:grid-cols-3 gap-2.5 my-4">
+        <button data-class="Vanguard" class="class-select p-3 rounded-2xl border border-teal-400 bg-teal-500/15 text-left transition">
+          <div class="font-bold text-teal-200">Vanguard (Blade)</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Balanced HP, high blade combo &amp; wider Shockwave.</div>
+        </button>
+        <button data-class="Sentinel" class="class-select p-3 rounded-2xl border border-white/15 bg-slate-900/60 text-left transition">
+          <div class="font-bold text-cyan-200">Sentinel (Aegis)</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Massive armor, high DEF, steady Moderate Pulse.</div>
+        </button>
+        <button data-class="Striker" class="class-select p-3 rounded-2xl border border-white/15 bg-slate-900/60 text-left transition">
+          <div class="font-bold text-fuchsia-200">Striker (Tempest)</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Rapid speed, ferocious crits, fast Shockwave CD.</div>
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-slate-950/70 border border-white/10 p-3.5 text-xs text-slate-300 space-y-1.5 mb-4">
+        <div><strong class="text-teal-300">Controls:</strong> WASD/Arrows Move • Drag/Q/E Camera • Left-Click/J Blade Combo • Right-Click/K Tactical Mode • Shift Dash • <strong class="text-fuchsia-300">SPACE Shockwave</strong> • V Camera • E NPCs • R Med-Stim.</div>
+        <div><strong class="text-amber-300">Endless Rule:</strong> Defeating a Boss opens a non-blocking dialog. Clicking outside keeps combat running non-stop. Levels scale up to 100, then cycle New Game while preserving High Scores.</div>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5 justify-end">
+        <button data-modal="modal-story" class="open-modal px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Read Story Codex</button>
+        <button id="btn-start-game" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 text-slate-950 font-black text-sm hover:brightness-110">Enter Meteor Crater</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Blocking Boss / Wave Victory Dialog (Click outside to dismiss; combat stays active) -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div id="victory-card" class="glass neon-border rounded-3xl max-w-md w-full p-6 text-center">
+      <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Meteor Surge Cleared</div>
+      <h2 id="victory-title" class="text-2xl font-black text-white mt-1">Boss Defeated!</h2>
+      <p id="victory-desc" class="text-xs text-slate-300 mt-2">
+        Alien predators are multiplying and growing stronger. Choose Endless Mode or advance to the next level. Clicking outside keeps combat non-stop!
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-5">
+        <button id="btn-vic-endless" class="px-3 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-purple-500 text-white font-bold text-xs hover:brightness-110">Endless Mode</button>
+        <button id="btn-vic-next" class="px-3 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 text-slate-950 font-black text-xs hover:brightness-110">Next Level</button>
+        <button id="btn-vic-continue" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs border border-white/15">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NPC Dialog Modal -->
+  <div id="modal-npc" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-lg w-full p-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <div id="npc-role" class="text-[11px] uppercase tracking-widest text-teal-300 font-bold">Crater NPC</div>
+          <h3 id="npc-name" class="text-xl font-black text-white">News Anchor</h3>
+        </div>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <p id="npc-text" class="text-sm text-slate-200 mt-3 leading-relaxed"></p>
+      <div id="npc-actions" class="mt-4 flex flex-wrap gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Quests Modal -->
+  <div id="modal-quest" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-lg w-full p-6 max-h-[85vh] overflow-y-auto scroll-thin">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-white">Main &amp; Side Quests</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <div id="quest-list" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Inventory Modal -->
+  <div id="modal-inv" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-xl w-full p-6 max-h-[85vh] overflow-y-auto scroll-thin">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-white">Inventory &amp; Equipment</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <div id="equip-summary" class="grid grid-cols-3 gap-2 text-xs mb-3"></div>
+      <div id="inv-list" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Skill Tree Modal -->
+  <div id="modal-skills" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-lg w-full p-6 max-h-[85vh] overflow-y-auto scroll-thin">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-white">Progression &amp; Skill Tree (<span id="skill-sp" class="text-purple-300">0</span> SP)</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <div id="skill-list" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Story Codex Modal -->
+  <div id="modal-story" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-2xl w-full p-6 max-h-[85vh] overflow-y-auto scroll-thin space-y-3 text-xs leading-relaxed text-slate-200">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[11px] uppercase tracking-widest text-teal-300 font-bold">April 23, 2017 • Chapter 67</div>
+          <h3 class="text-xl font-black text-white">No Way — By: Frankie Nepomuceno</h3>
+        </div>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <div class="p-3 rounded-2xl bg-slate-950/60 border border-white/10">
+        <div class="font-bold text-teal-300 mb-1">Part 1</div>
+        Once upon a time, there is the non-existing meteor came. This meteor contains the full of aliens which is the time became predators. Whether those aliens or predators in the meteor may lead to be pernicious and carnivorous. Investigated by newscasters and programmers, people learned that "No way" must be seen even if they saw species in that meteor. On the second day, Hume Castro arose to witness and idolize what is the main problem of people scared in desolation of meteors of alien predators.
+      </div>
+      <div class="p-3 rounded-2xl bg-slate-950/60 border border-white/10">
+        <div class="font-bold text-cyan-300 mb-1">Part 2</div>
+        Despite knowledge and warnings, Hume Castro was born to be brave and humble. He prayed through every quest with humility and trust. Feeling his heart pump moderately—not too fast to become prey—with only a short breath of hope, he defeated alien predators rapidly with his blade/sword and reported "No Way" to the newscasters.
+      </div>
+      <div class="p-3 rounded-2xl bg-slate-950/60 border border-white/10">
+        <div class="font-bold text-fuchsia-300 mb-1">Part 3</div>
+        Don't think that there's no hope. Best of faith. Believe in yourself even when there's "No way." Being brave and humble saves lives. Reporters named him the Hero of "No Way" for defying the alien predators in the meteor.
+      </div>
+      <div class="p-3 rounded-2xl bg-amber-950/35 border border-amber-400/30">
+        <div class="font-bold text-amber-300 mb-1">Moral Lesson</div>
+        Pride is equivalent to immature fear. Stabilize bravery with humility and prayer, and rapid victory follows without death.
+      </div>
+    </div>
+  </div>
+
+  <!-- 8-Part Rig Technical Guide Modal -->
+  <div id="modal-rig" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-2xl w-full p-6 max-h-[85vh] overflow-y-auto scroll-thin space-y-2 text-xs text-slate-200">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-lg font-black text-white">8-Part Articulated Rig Architecture (Three.js Approximation)</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <p class="text-slate-300">Real-time procedural humanoid/predator rigs in Three.js approximate Unity/AAA skeletal anatomy with articulated pivots, twist damping, and ground-height sampling:</p>
+      <ul class="space-y-1.5 list-disc pl-5">
+        <li><strong>Head, Cranium &amp; Facial Rig:</strong> Separate Jaw pivot for combat roars/speech, visor/eye tracking, plus shader-inspired rim/SSS highlights on nose/ear/crest zones.</li>
+        <li><strong>Neck &amp; Clavicles:</strong> Auto-lift clavicle coupling elevates shoulders automatically as arms raise for blade swings.</li>
+        <li><strong>Thorax, Ribcage &amp; Abdomen:</strong> 3-segment spine (Spine, Chest, UpperChest) distributes breathing idle and forward combat lean.</li>
+        <li><strong>Pelvis / Hips:</strong> Root bone carrying Center of Mass, dash velocity, and knockback impulses.</li>
+        <li><strong>Arms + Twist Bones:</strong> UpperArm/Forearm paired with twist dampers to prevent "candy-wrapper" wrist distortion.</li>
+        <li><strong>Hands &amp; 15 Phalanges:</strong> Articulated palm &amp; finger clusters gripping the plasma/steel blade or predator claws.</li>
+        <li><strong>Thighs, Knees &amp; Shins:</strong> Clamped hinge angles prevent reverse-knee ragdoll flipping.</li>
+        <li><strong>Ankles, Feet &amp; Toes:</strong> Crater height-field sampling aligns feet to terrain slope and triggers surface footsteps SFX.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- High Scores Modal -->
+  <div id="modal-scores" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-white">Persistent High Scores (Never Deleted)</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <div id="scores-list" class="space-y-1.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Audio & Voice Modal -->
+  <div id="modal-audio" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass neon-border rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">AI Voices, Music &amp; SFX</h3>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 text-xs">Close</button>
+      </div>
+      <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70">
+        <span>Mute All Audio</span>
+        <input id="audio-mute" type="checkbox" class="w-4 h-4 accent-teal-400" />
+      </label>
+      <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70">
+        <span>Synth Music Loop</span>
+        <input id="audio-music" type="checkbox" checked class="w-4 h-4 accent-teal-400" />
+      </label>
+      <div class="p-2.5 rounded-xl bg-slate-900/70">
+        <div class="mb-1 text-slate-300">Narration Voice Profile</div>
+        <select id="voice-profile" class="w-full bg-slate-950 border border-white/15 rounded-lg p-2 text-white">
+          <option value="mixed_asian">AI Mixed Asian (Reporter / Hume)</option>
+          <option value="dr_doom">Dr. Doom Authoritative (Boss / Dread)</option>
+        </select>
+      </div>
+      <button id="btn-test-voice" class="w-full py-2 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-200 font-bold">Test Voice Narration</button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. PERSISTENT STORAGE (NEVER DELETED ON NEW GAME / LEVEL 100 CYCLE)
+    // =========================================================================
+    const SCORE_KEY = 'noway_ch67_highscores_v1';
+    const PREF_KEY = 'noway_ch67_prefs_v1';
+
+    function loadHighScores() {
+      try {
+        const raw = localStorage.getItem(SCORE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function recordHighScore(score, floor, kills, cycles, cls) {
+      try {
+        const list = loadHighScores();
+        list.push({
+          score: Math.floor(score),
+          floor,
+          kills,
+          cycles,
+          cls,
+          date: new Date().toLocaleDateString()
+        });
+        list.sort((a, b) => b.score - a.score);
+        const trimmed = list.slice(0, 15);
+        localStorage.setItem(SCORE_KEY, JSON.stringify(trimmed));
+        renderHighScores();
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function renderHighScores() {
+      const list = loadHighScores();
+      const best = list.length ? list[0].score : 0;
+      document.getElementById('hud-best').textContent = best.toLocaleString();
+      const container = document.getElementById('scores-list');
+      if (!list.length) {
+        container.innerHTML = '<div class="text-slate-400">No scores recorded yet. Defeat predators to etch your legacy.</div>';
+        return;
+      }
+      container.innerHTML = list.slice(0, 10).map((s, i) => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/75 border border-white/10">
+          <div><span class="text-amber-300 font-bold">#${i + 1}</span> <span class="font-semibold text-white">${s.score.toLocaleString()}</span> <span class="text-slate-400">(${s.cls})</span></div>
+          <div class="text-slate-400">Fl ${s.floor} • ${s.kills} kills • C${s.cycles}</div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 2. AUDIO ENGINE (PROCEDURAL WEB AUDIO + SPEECH SYNTHESIS)
+    // =========================================================================
+    const AudioSys = (() => {
+      let ctx = null;
+      let muted = false;
+      let musicEnabled = true;
+      let voiceProfile = 'mixed_asian';
+      let musicTimer = null;
+      let stepIndex = 0;
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, dur, type = 'sine', gainVal = 0.08, slideTo = null) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+        g.gain.setValueAtTime(gainVal, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g).connect(c.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      function sfxSlash() {
+        tone(520, 0.11, 'sawtooth', 0.06, 140);
+      }
+
+      function sfxHit() {
+        tone(170, 0.09, 'triangle', 0.09, 65);
+      }
+
+      function sfxShockwave() {
+        tone(130, 0.55, 'sawtooth', 0.16, 32);
+        tone(440, 0.35, 'sine', 0.08, 880);
+      }
+
+      function sfxFootstep(surface = 'rock') {
+        tone(surface === 'metal' ? 280 : 105, 0.05, 'triangle', 0.035, 55);
+      }
+
+      function sfxBossRoar() {
+        tone(95, 0.7, 'sawtooth', 0.14, 42);
+      }
+
+      function sfxVictory() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => tone(f, 0.25, 'triangle', 0.08), idx * 90);
+        });
+      }
+
+      function startMusicLoop() {
+        if (musicTimer) clearInterval(musicTimer);
+        const notes = [110, 110, 130.81, 98, 146.83, 110, 164.81, 130.81];
+        musicTimer = setInterval(() => {
+          if (muted || !musicEnabled || !gameState.started) return;
+          const n = notes[stepIndex % notes.length];
+          tone(n, 0.22, 'sine', 0.025);
+          if (stepIndex % 4 === 0) tone(n * 2, 0.12, 'triangle', 0.015);
+          stepIndex++;
+        }, 360);
+      }
+
+      function speak(text, forceProfile = null) {
+        showSubtitle(text);
+        if (muted || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const profile = forceProfile || voiceProfile;
+          const voices = window.speechSynthesis.getVoices() || [];
+          if (profile === 'dr_doom') {
+            utter.pitch = 0.55;
+            utter.rate = 0.88;
+            const deep = voices.find(v => /en/i.test(v.lang) && /male|daniel|david|alex/i.test(v.name));
+            if (deep) utter.voice = deep;
+          } else {
+            utter.pitch = 1.12;
+            utter.rate = 1.02;
+            const asian = voices.find(v => /ja|ko|zh|fil|en-SG|en-PH/i.test(v.lang));
+            if (asian) utter.voice = asian;
+          }
+          window.speechSynthesis.speak(utter);
+        } catch {
+          // Speech blocked or unsupported
+        }
+      }
+
+      function setPrefs(m, mus, prof) {
+        muted = m;
+        musicEnabled = mus;
+        voiceProfile = prof;
+        try {
+          localStorage.setItem(PREF_KEY, JSON.stringify({ muted, musicEnabled, voiceProfile }));
+        } catch {}
+      }
+
+      function loadPrefs() {
+        try {
+          const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+          if (typeof p.muted === 'boolean') muted = p.muted;
+          if (typeof p.musicEnabled === 'boolean') musicEnabled = p.musicEnabled;
+          if (p.voiceProfile) voiceProfile = p.voiceProfile;
+        } catch {}
+        document.getElementById('audio-mute').checked = muted;
+        document.getElementById('audio-music').checked = musicEnabled;
+        document.getElementById('voice-profile').value = voiceProfile;
+      }
+
+      return {
+        ensureCtx, sfxSlash, sfxHit, sfxShockwave, sfxFootstep, sfxBossRoar, sfxVictory,
+        startMusicLoop, speak, setPrefs, loadPrefs
+      };
+    })();
+
+    let subtitleTimer = null;
+    function showSubtitle(text) {
+      const el = document.getElementById('subtitle-banner');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(subtitleTimer);
+      subtitleTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+    }
+
+    // =========================================================================
+    // 3. GAME STATE, CLASSES, INVENTORY, QUESTS & SKILLS
+    // =========================================================================
+    const CLASS_PRESETS = {
+      Vanguard: { hp: 240, atk: 34, def: 12, spd: 9.2, swRadius: 11.5, swCd: 3.4 },
+      Sentinel: { hp: 320, atk: 28, def: 22, spd: 7.8, swRadius: 10.0, swCd: 3.8 },
+      Striker:  { hp: 200, atk: 42, def: 9,  spd: 11.2, swRadius: 10.5, swCd: 2.5 }
+    };
+
+    const gameState = {
+      started: false,
+      className: 'Vanguard',
+      floor: 1,
+      cycle: 1,
+      endless: false,
+      tacticalMode: false,
+      firstPerson: false,
+      kills: 0,
+      score: 0,
+      bossesDefeated: 0,
+      shockwaveCd: 0,
+      shockwaveMaxCd: 3.4,
+      attackCd: 0,
+      dashTimer: 0,
+      dashCd: 0,
+      stepTimer: 0,
+      tacticalTimer: 0,
+      player: {
+        x: 0, z: 12, yaw: 0,
+        hp: 240, maxHp: 240,
+        stamina: 100, maxStamina: 100,
+        atk: 34, def: 12, spd: 9.2,
+        xp: 0, xpNext: 100, level: 1,
+        gold: 150, skillPoints: 1, meds: 2,
+        equipped: { weapon: 'Humble Blade', armor: 'Crater Mantle', relic: 'Moderate Pulse Core' }
+      },
+      inventory: [
+        { id: 'w1', name: 'Humble Blade', slot: 'weapon', atk: 8, def: 0, owned: true },
+        { id: 'w2', name: 'Meteor Cleaver', slot: 'weapon', atk: 18, def: 2, owned: false, cost: 220 },
+        { id: 'a1', name: 'Crater Mantle', slot: 'armor', atk: 0, def: 6, owned: true },
+        { id: 'a2', name: 'Aegis Carapace', slot: 'armor', atk: 3, def: 16, owned: false, cost: 240 },
+        { id: 'r1', name: 'Moderate Pulse Core', slot: 'relic', atk: 5, def: 4, owned: true },
+        { id: 'r2', name: 'Rainbow Rim Shard', slot: 'relic', atk: 12, def: 8, owned: false, cost: 300 }
+      ],
+      skills: {
+        bravery: { name: 'Bravery (Max HP & Regen)', lv: 1, max: 10 },
+        pulse: { name: 'Moderate Pulse (Stamina & Crit)', lv: 1, max: 10 },
+        blade: { name: 'Blade Mastery (Sword DMG)', lv: 1, max: 10 },
+        shockwave: { name: 'Shockwave Surge (AOE & Cooldown)', lv: 1, max: 10 }
+      },
+      quests: [
+        { id: 'main', title: 'Main: Defy the Meteor Predators', desc: 'Defeat the Apex Boss on this floor.', progress: 0, target: 1, done: false, rewardGold: 250 },
+        { id: 'stalkers', title: 'Side: Slay 6 Meteor Stalkers', desc: 'Protect the reporters & survivors.', progress: 0, target: 6, done: false, rewardGold: 160 },
+        { id: 'shards', title: 'Side: Trigger 2 Shockwaves', desc: 'Channel humble bravery in combat.', progress: 0, target: 2, done: false, rewardGold: 120 }
+      ]
+    };
+
+    function getComputedStats() {
+      const p = gameState.player;
+      let bonusAtk = 0, bonusDef = 0;
+      for (const slot of ['weapon', 'armor', 'relic']) {
+        const item = gameState.inventory.find(i => i.name === p.equipped[slot]);
+        if (item) {
+          bonusAtk += item.atk || 0;
+          bonusDef += item.def || 0;
+        }
+      }
+      const s = gameState.skills;
+      const totalAtk = Math.round((p.atk + bonusAtk) * (1 + (s.blade.lv - 1) * 0.14));
+      const totalDef = Math.round((p.def + bonusDef) * (1 + (s.bravery.lv - 1) * 0.06));
+      return { totalAtk, totalDef };
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D WORLD & 8-PART ARTICULATED RIGS
+    // =========================================================================
+    const canvas3d = document.getElementById('game-canvas');
+    const canvas2d = document.getElementById('fallback-canvas');
+    let useFallback2D = false;
+    let scene, camera, renderer;
+    let playerRig, shockwaveMesh, slashArcMesh;
+    const enemies = [];
+    const npcs = [];
+    const particles = [];
+
+    function terrainHeight(x, z) {
+      const r = Math.hypot(x, z);
+      const crater = -Math.exp(-(r * r) / 1600) * 2.2;
+      const rim = Math.exp(-Math.pow((r - 44) / 8, 2)) * 5.2;
+      const wave = Math.sin(x * 0.12) * Math.cos(z * 0.12) * 0.45;
+      return crater + rim + wave;
+    }
+
+    function createArticulatedHumanoidRig(isPlayer = true) {
+      const root = new THREE.Group();
+      const hips = new THREE.Group(); // Root motion / Pelvis
+      root.add(hips);
+
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: isPlayer ? 0xd9a07b : 0x3b1f4f,
+        roughness: 0.45,
+        metalness: isPlayer ? 0.1 : 0.35,
+        emissive: isPlayer ? 0x102826 : 0x26081a,
+        emissiveIntensity: 0.4
+      });
+      const armorMat = new THREE.MeshStandardMaterial({
+        color: isPlayer ? 0x134e4a : 0x450a0a,
+        roughness: 0.25,
+        metalness: 0.72,
+        emissive: isPlayer ? 0x0d9488 : 0x991b1b,
+        emissiveIntensity: 0.25
+      });
+
+      // 3. Pelvis
+      const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 0.5), armorMat);
+      hips.add(pelvisMesh);
+
+      // 2. Thorax / Ribcage / Abdomen (3-segment spine)
+      const spine1 = new THREE.Group(); spine1.position.set(0, 0.25, 0); hips.add(spine1);
+      spine1.add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.36, 0.48), armorMat));
+
+      const chest = new THREE.Group(); chest.position.set(0, 0.36, 0); spine1.add(chest);
+      chest.add(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.58), armorMat));
+
+      const upperChest = new THREE.Group(); upperChest.position.set(0, 0.36, 0); chest.add(upperChest);
+
+      // 1. Neck & Clavicles
+      const neck = new THREE.Group(); neck.position.set(0, 0.26, 0); upperChest.add(neck);
+      neck.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.26, 10), skinMat));
+
+      const lClavicle = new THREE.Group(); lClavicle.position.set(-0.35, 0.14, 0); upperChest.add(lClavicle);
+      const rClavicle = new THREE.Group(); rClavicle.position.set(0.35, 0.14, 0); upperChest.add(rClavicle);
+
+      // 0. Head, Cranium & Jaw
+      const head = new THREE.Group(); head.position.set(0, 0.34, 0.04); neck.add(head);
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 16), skinMat);
+      cranium.scale.set(0.92, 1.08, 1.02);
+      head.add(cranium);
+
+      const jaw = new THREE.Group(); jaw.position.set(0, -0.14, 0.1); head.add(jaw);
+      jaw.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.28), skinMat));
+
+      // Eyes / Visor glow
+      const eyeMat = new THREE.MeshBasicMaterial({ color: isPlayer ? 0x5eead4 : 0xff3b6b });
+      const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+      lEye.position.set(-0.12, 0.04, 0.29);
+      const rEye = lEye.clone();
+      rEye.position.x = 0.12;
+      head.add(lEye, rEye);
+
+      // 4. Arms + Twist Bones & 5. Hands
+      function makeArm(side) {
+        const sign = side === 'L' ? -1 : 1;
+        const shoulder = new THREE.Group();
+        shoulder.position.set(sign * 0.25, -0.05, 0);
+        (side === 'L' ? lClavicle : rClavicle).add(shoulder);
+
+        const upperTwist = new THREE.Group();
+        shoulder.add(upperTwist);
+        const upperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.72, 10), armorMat);
+        upperMesh.position.y = -0.36;
+        upperTwist.add(upperMesh);
+
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.74, 0);
+        upperTwist.add(elbow);
+
+        const forearmTwist = new THREE.Group();
+        elbow.add(forearmTwist);
+        const foreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.68, 10), skinMat);
+        foreMesh.position.y = -0.34;
+        forearmTwist.add(foreMesh);
+
+        const hand = new THREE.Group();
+        hand.position.set(0, -0.7, 0);
+        forearmTwist.add(hand);
+        hand.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.14), armorMat));
+
+        return { shoulder, upperTwist, elbow, forearmTwist, hand };
+      }
+
+      const armL = makeArm('L');
+      const armR = makeArm('R');
+
+      // Blade/Sword for Hume Castro
+      let swordGroup = null;
+      if (isPlayer) {
+        swordGroup = new THREE.Group();
+        swordGroup.position.set(0, -0.06, 0.22);
+        swordGroup.rotation.x = Math.PI * 0.42;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 2.2, 0.03),
+          new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            emissive: 0x14b8a6,
+            emissiveIntensity: 1.1,
+            metalness: 0.9,
+            roughness: 0.15
+          })
+        );
+        blade.position.y = 1.1;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.12), armorMat);
+        swordGroup.add(blade, guard);
+        armR.hand.add(swordGroup);
+      } else {
+        // Predator claws / mandibles
+        const clawMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, emissiveIntensity: 0.6 });
+        const clawR = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.95, 6), clawMat);
+        clawR.rotation.x = Math.PI * 0.7;
+        clawR.position.set(0, -0.1, 0.45);
+        armR.hand.add(clawR);
+
+        const clawL = clawR.clone();
+        armL.hand.add(clawL);
+      }
+
+      // 6. Thighs, Knees & Shins + 7. Ankles, Feet & Toes
+      function makeLeg(side) {
+        const sign = side === 'L' ? -1 : 1;
+        const hip = new THREE.Group();
+        hip.position.set(sign * 0.24, -0.18, 0);
+        hips.add(hip);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.82, 10), armorMat);
+        thigh.position.y = -0.41;
+        hip.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.set(0, -0.84, 0);
+        hip.add(knee);
+
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.8, 10), skinMat);
+        shin.position.y = -0.4;
+        knee.add(shin);
+
+        const foot = new THREE.Group();
+        foot.position.set(0, -0.82, 0.08);
+        knee.add(foot);
+        foot.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.42), armorMat));
+
+        return { hip, knee, foot };
+      }
+
+      const legL = makeLeg('L');
+      const legR = makeLeg('R');
+
+      return {
+        root, hips, spine1, chest, neck, lClavicle, rClavicle,
+        head, jaw, armL, armR, legL, legR, swordGroup
+      };
+    }
+
+    function animateRig(rig, time, speedRatio, attackSwing, isBoss = false) {
+      const scale = isBoss ? 2.2 : 1.0;
+      rig.root.scale.setScalar(scale);
+
+      // Breathing idle (3-segment spine)
+      const breath = Math.sin(time * 3.2) * 0.04;
+      rig.spine1.rotation.x = breath + speedRatio * 0.18;
+      rig.chest.rotation.x = breath * 0.8 + speedRatio * 0.12;
+      rig.neck.rotation.x = -breath * 0.6;
+
+      // Head & Jaw
+      rig.head.rotation.y = Math.sin(time * 1.4) * 0.12;
+      rig.jaw.rotation.x = attackSwing > 0.1 ? attackSwing * 0.45 : Math.max(0, Math.sin(time * 2.1) * 0.08);
+
+      // Clavicle Auto-Lift when attacking
+      const lift = attackSwing * 0.42;
+      rig.lClavicle.rotation.z = lift * 0.4;
+      rig.rClavicle.rotation.z = -lift;
+
+      // Arm swing + Twist damping
+      const stride = Math.sin(time * 8.5) * speedRatio * 0.75;
+      rig.legL.hip.rotation.x = stride;
+      rig.legR.hip.rotation.x = -stride;
+      rig.legL.knee.rotation.x = Math.max(0, -stride * 0.75); // Hinge clamp
+      rig.legR.knee.rotation.x = Math.max(0, stride * 0.75);
+
+      rig.armL.shoulder.rotation.x = -stride * 0.7;
+      rig.armR.shoulder.rotation.x = stride * 0.7 - attackSwing * 2.1;
+      rig.armR.elbow.rotation.x = -0.35 - attackSwing * 0.9;
+      rig.armR.forearmTwist.rotation.y = attackSwing * 0.6;
+    }
+
+    function initThree() {
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b16);
+        scene.fog = new THREE.FogExp2(0x06101f, 0.011);
+
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 240);
+        renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        // Lighting
+        const hemi = new THREE.HemisphereLight(0x5eead4, 0x1e1b4b, 0.95);
+        scene.add(hemi);
+        const dir = new THREE.DirectionalLight(0xe0f2fe, 1.35);
+        dir.position.set(28, 45, 22);
+        scene.add(dir);
+        const rimLight = new THREE.PointLight(0xa855f7, 2.2, 65);
+        rimLight.position.set(-18, 12, -18);
+        scene.add(rimLight);
+
+        // Crater Terrain (Ocean-green & rainbow-neon rim accents)
+        const geo = new THREE.PlaneGeometry(140, 140, 64, 64);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const colors = [];
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const y = terrainHeight(x, z);
+          pos.setY(i, y);
+          const r = Math.hypot(x, z);
+          const hue = (r * 0.02 + 0.45) % 1;
+          const col = new THREE.Color().setHSL(hue, 0.72, r > 38 ? 0.42 : 0.16);
+          colors.push(col.r, col.g, col.b);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+        const terrainMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.75,
+          metalness: 0.25
+        });
+        scene.add(new THREE.Mesh(geo, terrainMat));
+
+        // Glowing Meteor Core & Monolith Shards
+        const meteor = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(4.2, 1),
+          new THREE.MeshStandardMaterial({
+            color: 0x111827,
+            emissive: 0x0d9488,
+            emissiveIntensity: 0.75,
+            roughness: 0.35,
+            wireframe: false
+          })
+        );
+        meteor.position.set(0, 1.5, -18);
+        scene.add(meteor);
+
+        const shardMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0xa855f7,
+          emissiveIntensity: 0.65
+        });
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const shard = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), shardMat);
+          shard.position.set(Math.cos(ang) * 32, terrainHeight(Math.cos(ang) * 32, Math.sin(ang) * 32) + 2.2, Math.sin(ang) * 32);
+          shard.scale.y = 2.6;
+          scene.add(shard);
+        }
+
+        // Player Rig
+        playerRig = createArticulatedHumanoidRig(true);
+        scene.add(playerRig.root);
+
+        // Shockwave Ring VFX
+        shockwaveMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.6, 1.25, 48),
+          new THREE.MeshBasicMaterial({ color: 0x2dd4bf, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+        );
+        shockwaveMesh.rotation.x = -Math.PI / 2;
+        scene.add(shockwaveMesh);
+
+        // Blade Slash Arc VFX
+        slashArcMesh = new THREE.Mesh(
+          new THREE.RingGeometry(1.2, 2.7, 24, 1, -0.8, 1.6),
+          new THREE.MeshBasicMaterial({ color: 0x67e8f9, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+        );
+        slashArcMesh.rotation.x = -Math.PI / 2;
+        scene.add(slashArcMesh);
+
+        // Spawn Crater NPCs
+        const npcDefs = [
+          { name: 'News Anchor Sera', role: 'Meteor Broadcast', x: -7, z: 14, color: 0x38bdf8, msg: 'Live from the crater! Hume Castro defied the carnivorous meteor predators with "No Way". Stay humble and strike fast!' },
+          { name: 'Humble Elder', role: 'Spiritual Guide', x: 7, z: 14, color: 0x34d399, msg: 'Keep your heart pumping moderately. Pride invites fear; humble bravery conquers even Level 100 swarms.' },
+          { name: 'Quartermaster Kael', role: 'Armory Supply', x: 0, z: 19, color: 0xf59e0b, msg: 'Need a Med-Stim for 60 Gold? I can also refit your blade supplies between boss surges.' }
+        ];
+        npcDefs.forEach((d, idx) => {
+          const mesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.7, 2.4, 12),
+            new THREE.MeshStandardMaterial({ color: d.color, emissive: d.color, emissiveIntensity: 0.35 })
+          );
+          const y = terrainHeight(d.x, d.z) + 1.2;
+          mesh.position.set(d.x, y, d.z);
+          scene.add(mesh);
+          npcs.push({ ...d, id: idx, mesh });
+        });
+
+        spawnWave(false);
+      } catch (err) {
+        console.warn('WebGL unavailable, using 2D fallback:', err);
+        useFallback2D = true;
+        canvas3d.style.display = 'none';
+        canvas2d.style.display = 'block';
+        resizeFallback();
+        spawnWave(false);
+      }
+    }
+
+    function resizeFallback() {
+      canvas2d.width = window.innerWidth;
+      canvas2d.height = window.innerHeight;
+    }
+
+    // =========================================================================
+    // 5. ENEMIES, BOSSES & ENDLESS SCALING (LEVELS 1-100)
+    // =========================================================================
+    function spawnWave(isBossEscalation = false) {
+      const floor = gameState.floor;
+      const scale = 1 + (floor - 1) * 0.24 + (gameState.cycle - 1) * 1.5;
+      const baseCount = Math.min(28, 4 + Math.floor(floor * 0.35) + (isBossEscalation ? 4 : 0));
+
+      for (let i = 0; i < baseCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 16 + Math.random() * 22;
+        const x = Math.cos(ang) * dist;
+        const z = Math.sin(ang) * dist;
+        const types = ['Meteor Stalker', 'Carnivore Ravager', 'Spire Brood'];
+        const type = types[i % types.length];
+        const hp = Math.round((type === 'Carnivore Ravager' ? 120 : 80) * scale);
+        const rig = !useFallback2D ? createArticulatedHumanoidRig(false) : null;
+        if (rig) {
+          rig.root.position.set(x, terrainHeight(x, z) + 1.3, z);
+          scene.add(rig.root);
+        }
+        enemies.push({
+          id: Math.random().toString(36).slice(2),
+          name: type,
+          isBoss: false,
+          x, z,
+          hp, maxHp: hp,
+          atk: Math.round(14 * scale),
+          spd: type === 'Meteor Stalker' ? 5.2 : 3.9,
+          attackSwing: 0,
+          hitFlash: 0,
+          rig
+        });
+      }
+
+      // Ensure at least 1 Boss per floor (or extra on escalation)
+      const hasBoss = enemies.some(e => e.isBoss);
+      if (!hasBoss || isBossEscalation) {
+        const ang = Math.random() * Math.PI * 2;
+        const x = Math.cos(ang) * 26;
+        const z = Math.sin(ang) * 26;
+        const bossHp = Math.round(620 * scale * (1 + gameState.bossesDefeated * 0.12));
+        const rig = !useFallback2D ? createArticulatedHumanoidRig(false) : null;
+        if (rig) {
+          rig.root.position.set(x, terrainHeight(x, z) + 2.8, z);
+          scene.add(rig.root);
+        }
+        enemies.push({
+          id: 'boss_' + Date.now() + '_' + Math.random(),
+          name: floor % 10 === 0 ? 'Dread Matriarch' : 'Apex Meteor Predator',
+          isBoss: true,
+          x, z,
+          hp: bossHp, maxHp: bossHp,
+          atk: Math.round(28 * scale),
+          spd: 3.4,
+          attackSwing: 0,
+          hitFlash: 0,
+          rig
+        });
+        AudioSys.sfxBossRoar();
+        AudioSys.speak('Bow before the meteor swarm! No way out!', 'dr_doom');
+      }
+    }
+
+    // =========================================================================
+    // 6. COMBAT, SPACEBAR SHOCKWAVE, QUESTS & VICTORY DIALOG
+    // =========================================================================
+    function triggerBladeCombo() {
+      if (!gameState.started || gameState.attackCd > 0) return;
+      gameState.attackCd = gameState.className === 'Striker' ? 0.26 : 0.38;
+      AudioSys.sfxSlash();
+
+      const { totalAtk } = getComputedStats();
+      const crit = Math.random() < (0.12 + (gameState.skills.pulse.lv - 1) * 0.03);
+      const dmg = Math.round(totalAtk * (crit ? 1.75 : 1.0) * (gameState.tacticalMode ? 1.35 : 1.0));
+
+      if (!useFallback2D && slashArcMesh) {
+        slashArcMesh.position.set(
+          gameState.player.x + Math.sin(gameState.player.yaw) * 1.8,
+          terrainHeight(gameState.player.x, gameState.player.z) + 1.4,
+          gameState.player.z + Math.cos(gameState.player.yaw) * 1.8
+        );
+        slashArcMesh.rotation.y = gameState.player.yaw;
+        slashArcMesh.material.opacity = 0.85;
+      }
+      if (playerRig) playerRig.attackSwing = 1.0;
+
+      const fx = Math.sin(gameState.player.yaw);
+      const fz = Math.cos(gameState.player.yaw);
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dx = e.x - gameState.player.x;
+        const dz = e.z - gameState.player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 5.5) {
+          const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
+          if (dot > 0.1 || dist < 2.4) {
+            damageEnemy(i, dmg, dx / Math.max(0.01, dist), dz / Math.max(0.01, dist));
+          }
+        }
+      }
+    }
+
+    function triggerShockwave() {
+      if (!gameState.started || gameState.shockwaveCd > 0) return;
+      const preset = CLASS_PRESETS[gameState.className];
+      const swLv = gameState.skills.shockwave.lv;
+      gameState.shockwaveMaxCd = Math.max(1.1, preset.swCd - (swLv - 1) * 0.18);
+      gameState.shockwaveCd = gameState.shockwaveMaxCd;
+
+      const radius = preset.swRadius + (swLv - 1) * 1.2;
+      const { totalAtk } = getComputedStats();
+      const dmg = Math.round(totalAtk * (2.6 + swLv * 0.45));
+
+      AudioSys.sfxShockwave();
+      spawnBurst(gameState.player.x, gameState.player.z, 0x2dd4bf, 22);
+
+      if (!useFallback2D && shockwaveMesh) {
+        shockwaveMesh.position.set(gameState.player.x, terrainHeight(gameState.player.x, gameState.player.z) + 0.6, gameState.player.z);
+        shockwaveMesh.scale.setScalar(1);
+        shockwaveMesh.material.opacity = 0.95;
+        shockwaveMesh.userData = { radius, progress: 0 };
+      }
+
+      // Quest progress
+      const shardQ = gameState.quests.find(q => q.id === 'shards');
+      if (shardQ && !shardQ.done) {
+        shardQ.progress = Math.min(shardQ.target, shardQ.progress + 1);
+        if (shardQ.progress >= shardQ.target) completeQuest(shardQ);
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dx = e.x - gameState.player.x;
+        const dz = e.z - gameState.player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= radius) {
+          damageEnemy(i, dmg, dx / Math.max(0.01, dist), dz / Math.max(0.01, dist), true);
+        }
+      }
+    }
+
+    function damageEnemy(index, dmg, nx, nz, isShockwave = false) {
+      const e = enemies[index];
+      if (!e) return;
+      e.hp -= dmg;
+      e.hitFlash = 0.15;
+      e.x += nx * (isShockwave ? 5.2 : 1.5);
+      e.z += nz * (isShockwave ? 5.2 : 1.5);
+      AudioSys.sfxHit();
+
+      if (e.hp <= 0) {
+        const wasBoss = e.isBoss;
+        if (e.rig && scene) scene.remove(e.rig.root);
+        enemies.splice(index, 1);
+
+        gameState.kills += 1;
+        gameState.score += (wasBoss ? 650 : 90) * gameState.floor;
+        gameState.player.gold += wasBoss ? 140 : 22;
+        gainXP(wasBoss ? 140 : 32);
+
+        // Quest updates
+        const stalkQ = gameState.quests.find(q => q.id === 'stalkers');
+        if (stalkQ && !stalkQ.done && !wasBoss) {
+          stalkQ.progress = Math.min(stalkQ.target, stalkQ.progress + 1);
+          if (stalkQ.progress >= stalkQ.target) completeQuest(stalkQ);
+        }
+
+        if (wasBoss) {
+          gameState.bossesDefeated += 1;
+          const mainQ = gameState.quests.find(q => q.id === 'main');
+          if (mainQ && !mainQ.done) {
+            mainQ.progress = mainQ.target;
+            completeQuest(mainQ);
+          }
+          AudioSys.sfxVictory();
+          recordHighScore(gameState.score, gameState.floor, gameState.kills, gameState.cycle, gameState.className);
+          // Escalate enemy count & HP non-stop even if dialog is dismissed outside
+          spawnWave(true);
+          openVictoryDialog(true);
+        } else if (enemies.length < 3) {
+          spawnWave(false);
+        }
+      }
+    }
+
+    function completeQuest(q) {
+      q.done = true;
+      gameState.player.gold += q.rewardGold;
+      showSubtitle(`Quest Complete: ${q.title} (+${q.rewardGold} Gold)`);
+    }
+
+    function gainXP(amount) {
+      const p = gameState.player;
+      p.xp += amount;
+      while (p.xp >= p.xpNext) {
+        p.xp -= p.xpNext;
+        p.level += 1;
+        p.xpNext = Math.round(p.xpNext * 1.25);
+        p.maxHp += 32;
+        p.atk += 6;
+        p.hp = p.maxHp;
+        p.skillPoints += 1;
+        AudioSys.sfxVictory();
+        showSubtitle(`Level Up! Hume Castro reached Lv.${p.level} (+1 Skill Point & HP/ATK surge)`);
+      }
+    }
+
+    function openVictoryDialog(isBoss) {
+      document.getElementById('victory-title').textContent = isBoss ? 'Boss Defeated! Predators Surge!' : 'Wave Cleared!';
+      document.getElementById('victory-desc').textContent =
+        `Floor ${gameState.floor}/100 cleared. More alien predators with higher HP have entered the crater. Click outside to keep fighting non-stop!`;
+      document.getElementById('modal-victory').classList.remove('hidden');
+    }
+
+    function advanceFloor(enableEndless = false) {
+      if (enableEndless) gameState.endless = true;
+      if (gameState.floor >= 100) {
+        // Level 100 completed -> New Game cycle, NEVER deleting saved High Scores
+        recordHighScore(gameState.score, 100, gameState.kills, gameState.cycle, gameState.className);
+        gameState.cycle += 1;
+        gameState.floor = 1;
+        gameState.player.hp = gameState.player.maxHp;
+        AudioSys.speak('Level 100 conquered! Entering New Game Cycle. High scores remain eternal.', 'mixed_asian');
+      } else {
+        gameState.floor += 1;
+      }
+      // Reset main quest for new floor
+      const mainQ = gameState.quests.find(q => q.id === 'main');
+      if (mainQ) { mainQ.done = false; mainQ.progress = 0; }
+      spawnWave(true);
+      document.getElementById('modal-victory').classList.add('hidden');
+    }
+
+    function spawnBurst(x, z, color, count) {
+      if (useFallback2D || !scene) return;
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.28, 0.28),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        m.position.set(x, terrainHeight(x, z) + 1.2, z);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 10;
+        scene.add(m);
+        particles.push({ mesh: m, vx: Math.cos(ang) * spd, vy: 3 + Math.random() * 6, vz: Math.sin(ang) * spd, life: 0.55 });
+      }
+    }
+
+    // =========================================================================
+    // 7. INPUT, CAMERA & UI BINDINGS
+    // =========================================================================
+    const keys = {};
+    let camYaw = 0;
+    let dragging = false;
+    let lastMouseX = 0;
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (!gameState.started) return;
+      if (k === ' ') { e.preventDefault(); triggerShockwave(); }
+      if (k === 'j') triggerBladeCombo();
+      if (k === 'k') { gameState.tacticalMode = !gameState.tacticalMode; showSubtitle(gameState.tacticalMode ? 'Tactical Strike Mode ON' : 'Action Blade Mode ON'); }
+      if (k === 'v') { gameState.firstPerson = !gameState.firstPerson; document.getElementById('cam-label').textContent = gameState.firstPerson ? '1st Person' : '3rd Person'; }
+      if (k === 'shift' && gameState.dashCd <= 0 && gameState.player.stamina >= 20) {
+        gameState.player.stamina -= 20;
+        gameState.dashTimer = 0.18;
+        gameState.dashCd = 0.85;
+      }
+      if (k === 'r') useMedStim();
+      if (k === 'e') tryInteractNPC();
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    window.addEventListener('mousedown', e => {
+      if (e.target.closest('button, input, select, .glass')) return;
+      if (e.button === 0) {
+        dragging = true;
+        lastMouseX = e.clientX;
+        if (gameState.started) triggerBladeCombo();
+      } else if (e.button === 2 && gameState.started) {
+        gameState.tacticalMode = !gameState.tacticalMode;
+        showSubtitle(gameState.tacticalMode ? 'Tactical Strike Mode ON (+35% DMG)' : 'Action Blade Mode ON');
+      }
+    });
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      camYaw -= (e.clientX - lastMouseX) * 0.006;
+      lastMouseX = e.clientX;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    window.addEventListener('contextmenu', e => e.preventDefault());
+
+    // Click outside Victory dialog dismisses it while combat continues uninterrupted
+    document.getElementById('modal-victory').addEventListener('click', e => {
+      if (e.target.id === 'modal-victory') {
+        document.getElementById('modal-victory').classList.add('hidden');
+      }
+    });
+
+    // Class selection
+    document.querySelectorAll('.class-select').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.class-select').forEach(b => b.classList.remove('border-teal-400', 'bg-teal-500/15'));
+        btn.classList.add('border-teal-400', 'bg-teal-500/15');
+        gameState.className = btn.dataset.class;
+      });
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      const preset = CLASS_PRESETS[gameState.className];
+      const p = gameState.player;
+      p.maxHp = preset.hp; p.hp = preset.hp;
+      p.atk = preset.atk; p.def = preset.def; p.spd = preset.spd;
+      gameState.shockwaveMaxCd = preset.swCd;
+      gameState.started = true;
+      document.getElementById('modal-start').classList.add('hidden');
+      AudioSys.ensureCtx();
+      AudioSys.startMusicLoop();
+      AudioSys.speak('No way! Hume Castro enters the meteor crater. Defy the predators with humble bravery.', 'mixed_asian');
+    });
+
+    // HUD buttons
+    document.getElementById('btn-shockwave').addEventListener('click', triggerShockwave);
+    document.getElementById('touch-atk').addEventListener('click', triggerBladeCombo);
+    document.getElementById('touch-sw').addEventListener('click', triggerShockwave);
+    document.getElementById('btn-medstim').addEventListener('click', useMedStim);
+    document.getElementById('btn-mode-toggle').addEventListener('click', () => {
+      gameState.tacticalMode = !gameState.tacticalMode;
+    });
+    document.getElementById('btn-cam-toggle').addEventListener('click', () => {
+      gameState.firstPerson = !gameState.firstPerson;
+      document.getElementById('cam-label').textContent = gameState.firstPerson ? '1st Person' : '3rd Person';
+    });
+
+    document.getElementById('btn-vic-endless').addEventListener('click', () => advanceFloor(true));
+    document.getElementById('btn-vic-next').addEventListener('click', () => advanceFloor(false));
+    document.getElementById('btn-vic-continue').addEventListener('click', () => {
+      document.getElementById('modal-victory').classList.add('hidden');
+    });
+
+    // Modals open/close
+    document.querySelectorAll('.open-modal').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.modal;
+        if (id === 'modal-quest') renderQuests();
+        if (id === 'modal-inv') renderInventory();
+        if (id === 'modal-skills') renderSkills();
+        if (id === 'modal-scores') renderHighScores();
+        document.getElementById(id).classList.remove('hidden');
+      });
+    });
+    document.querySelectorAll('.close-modal').forEach(btn => {
+      btn.addEventListener('click', () => btn.closest('.fixed').classList.add('hidden'));
+    });
+
+    // Audio prefs
+    function syncAudioPrefs() {
+      AudioSys.setPrefs(
+        document.getElementById('audio-mute').checked,
+        document.getElementById('audio-music').checked,
+        document.getElementById('voice-profile').value
+      );
+    }
+    document.getElementById('audio-mute').addEventListener('change', syncAudioPrefs);
+    document.getElementById('audio-music').addEventListener('change', syncAudioPrefs);
+    document.getElementById('voice-profile').addEventListener('change', syncAudioPrefs);
+    document.getElementById('btn-test-voice').addEventListener('click', () => {
+      syncAudioPrefs();
+      const prof = document.getElementById('voice-profile').value;
+      AudioSys.speak(
+        prof === 'dr_doom' ? 'I am Doom of the Meteor! None shall escape!' : 'Reporter live: Hume Castro proves there is No Way to defeat a humble heart!',
+        prof
+      );
+    });
+
+    function useMedStim() {
+      const p = gameState.player;
+      if (p.meds <= 0 || p.hp >= p.maxHp) return;
+      p.meds -= 1;
+      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.45));
+      showSubtitle('Med-Stim injected: HP restored.');
+    }
+
+    function tryInteractNPC() {
+      const p = gameState.player;
+      const near = npcs.find(n => Math.hypot(n.x - p.x, n.z - p.z) < 4.5);
+      if (!near) return;
+      document.getElementById('npc-role').textContent = near.role;
+      document.getElementById('npc-name').textContent = near.name;
+      document.getElementById('npc-text').textContent = near.msg;
+      const actions = document.getElementById('npc-actions');
+      actions.innerHTML = '';
+      if (near.name.includes('Quartermaster')) {
+        const b = document.createElement('button');
+        b.className = 'px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs';
+        b.textContent = 'Buy Med-Stim (60 Gold)';
+        b.onclick = () => {
+          if (gameState.player.gold >= 60) {
+            gameState.player.gold -= 60;
+            gameState.player.meds += 1;
+            showSubtitle('Purchased Med-Stim.');
+          }
+        };
+        actions.appendChild(b);
+      }
+      document.getElementById('modal-npc').classList.remove('hidden');
+      AudioSys.speak(near.msg, 'mixed_asian');
+    }
+
+    // =========================================================================
+    // 8. MODAL RENDERERS & HUD + MINIMAP
+    // =========================================================================
+    function renderQuests() {
+      document.getElementById('quest-list').innerHTML = gameState.quests.map(q => `
+        <div class="p-3 rounded-2xl bg-slate-900/75 border ${q.done ? 'border-emerald-400/50' : 'border-white/10'}">
+          <div class="flex justify-between font-bold text-white"><span>${q.title}</span><span class="text-amber-300">+${q.rewardGold}G</span></div>
+          <div class="text-slate-400 mt-0.5">${q.desc}</div>
+          <div class="text-teal-300 mt-1">${q.done ? 'COMPLETED' : `${q.progress} / ${q.target}`}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderInventory() {
+      const eq = gameState.player.equipped;
+      document.getElementById('equip-summary').innerHTML = ['weapon', 'armor', 'relic'].map(s => `
+        <div class="p-2 rounded-xl bg-slate-900/80 border border-teal-400/30"><div class="text-slate-400 uppercase text-[10px]">${s}</div><div class="font-bold text-teal-200">${eq[s]}</div></div>
+      `).join('');
+
+      const list = document.getElementById('inv-list');
+      list.innerHTML = '';
+      gameState.inventory.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-900/75 border border-white/10';
+        row.innerHTML = `<div><div class="font-bold text-white">${item.name}</div><div class="text-slate-400">${item.slot} • +${item.atk} ATK / +${item.def} DEF</div></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-400/40 text-teal-200 font-semibold';
+        if (item.owned) {
+          btn.textContent = eq[item.slot] === item.name ? 'Equipped' : 'Equip';
+          btn.onclick = () => { eq[item.slot] = item.name; renderInventory(); };
+        } else {
+          btn.textContent = `Buy ${item.cost}G`;
+          btn.onclick = () => {
+            if (gameState.player.gold >= item.cost) {
+              gameState.player.gold -= item.cost;
+              item.owned = true;
+              eq[item.slot] = item.name;
+              renderInventory();
+            }
+          };
+        }
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+    }
+
+    function renderSkills() {
+      document.getElementById('skill-sp').textContent = gameState.player.skillPoints;
+      const list = document.getElementById('skill-list');
+      list.innerHTML = '';
+      Object.entries(gameState.skills).forEach(([key, sk]) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/75 border border-white/10';
+        row.innerHTML = `<div><div class="font-bold text-white">${sk.name}</div><div class="text-slate-400">Rank ${sk.lv} / ${sk.max}</div></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-1.5 rounded-lg bg-purple-500/30 border border-purple-400/40 text-purple-200 font-bold disabled:opacity-40';
+        btn.textContent = '+ Upgrade';
+        btn.disabled = gameState.player.skillPoints <= 0 || sk.lv >= sk.max;
+        btn.onclick = () => {
+          gameState.player.skillPoints -= 1;
+          sk.lv += 1;
+          if (key === 'bravery') { gameState.player.maxHp += 25; gameState.player.hp += 25; }
+          renderSkills();
+        };
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+    }
+
+    function updateHUD() {
+      const p = gameState.player;
+      document.getElementById('hud-class').textContent = gameState.className;
+      document.getElementById('hud-level').textContent = p.level;
+      document.getElementById('hud-floor').textContent = gameState.floor;
+      document.getElementById('hud-gold').textContent = p.gold;
+      document.getElementById('hud-sp').textContent = p.skillPoints;
+      document.getElementById('hud-meds').textContent = p.meds;
+      document.getElementById('hud-enemies').textContent = enemies.length;
+      document.getElementById('hud-kills').textContent = gameState.kills;
+
+      document.getElementById('hud-hp-text').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100))}%`;
+      document.getElementById('hud-stamina-text').textContent = `${Math.round(p.stamina)} / ${p.maxStamina}`;
+      document.getElementById('hud-stamina-bar').style.width = `${(p.stamina / p.maxStamina) * 100}%`;
+      document.getElementById('hud-xp-text').textContent = `${p.xp} / ${p.xpNext}`;
+      document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (p.xp / p.xpNext) * 100)}%`;
+
+      const swBtn = document.getElementById('sw-cd');
+      swBtn.textContent = gameState.shockwaveCd <= 0 ? 'READY' : `${gameState.shockwaveCd.toFixed(1)}s`;
+
+      const modeBadge = document.getElementById('hud-mode-badge');
+      modeBadge.textContent = gameState.tacticalMode ? 'TACTICAL' : 'ACTION';
+      document.getElementById('hud-endless-badge').classList.toggle('hidden', !gameState.endless);
+
+      const boss = enemies.find(e => e.isBoss);
+      const bossHud = document.getElementById('boss-hud');
+      if (boss) {
+        bossHud.classList.remove('hidden');
+        document.getElementById('boss-name').textContent = `${boss.name} (Fl ${gameState.floor})`;
+        document.getElementById('boss-hp-text').textContent = `${Math.max(0, boss.hp)} / ${boss.maxHp}`;
+        document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else {
+        bossHud.classList.add('hidden');
+      }
+
+      // NPC prompt
+      const nearNpc = npcs.find(n => Math.hypot(n.x - p.x, n.z - p.z) < 4.5);
+      const prompt = document.getElementById('npc-prompt');
+      if (nearNpc) {
+        prompt.classList.remove('hidden');
+        document.getElementById('npc-prompt-name').textContent = nearNpc.name;
+      } else {
+        prompt.classList.add('hidden');
+      }
+
+      // Minimap draw
+      const mm = document.getElementById('minimap-canvas');
+      const mctx = mm.getContext('2d');
+      mctx.clearRect(0, 0, 128, 128);
+      mctx.strokeStyle = 'rgba(45,212,191,0.35)';
+      mctx.beginPath(); mctx.arc(64, 64, 54, 0, Math.PI * 2); mctx.stroke();
+
+      npcs.forEach(n => {
+        mctx.fillStyle = '#fbbf24';
+        mctx.fillRect(64 + n.x * 1.1 - 2, 64 + n.z * 1.1 - 2, 4, 4);
+      });
+      enemies.forEach(e => {
+        mctx.fillStyle = e.isBoss ? '#f43f5e' : '#fb7185';
+        const r = e.isBoss ? 4.5 : 2.5;
+        mctx.beginPath(); mctx.arc(64 + e.x * 1.1, 64 + e.z * 1.1, r, 0, Math.PI * 2); mctx.fill();
+      });
+      mctx.fillStyle = '#2dd4bf';
+      mctx.beginPath(); mctx.arc(64 + p.x * 1.1, 64 + p.z * 1.1, 4, 0, Math.PI * 2); mctx.fill();
+    }
+
+    // =========================================================================
+    // 9. MAIN LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      const p = gameState.player;
+      gameState.attackCd = Math.max(0, gameState.attackCd - dt);
+      gameState.shockwaveCd = Math.max(0, gameState.shockwaveCd - dt);
+      gameState.dashCd = Math.max(0, gameState.dashCd - dt);
+      gameState.dashTimer = Math.max(0, gameState.dashTimer - dt);
+
+      // Moderate Pulse stamina regen + Bravery HP regen
+      p.stamina = Math.min(p.maxStamina, p.stamina + (14 + gameState.skills.pulse.lv * 2) * dt);
+      p.hp = Math.min(p.maxHp, p.hp + (gameState.skills.bravery.lv * 0.45) * dt);
+
+      // Movement
+      let moveX = 0, moveZ = 0;
+      if (gameState.started) {
+        if (keys['q']) camYaw += 1.8 * dt;
+        if (keys['e'] && !npcs.some(n => Math.hypot(n.x - p.x, n.z - p.z) < 4.5)) camYaw -= 1.8 * dt;
+
+        let forward = 0, right = 0;
+        if (keys['w'] || keys['arrowup']) forward += 1;
+        if (keys['s'] || keys['arrowdown']) forward -= 1;
+        if (keys['d'] || keys['arrowright']) right += 1;
+        if (keys['a'] || keys['arrowleft']) right -= 1;
+
+        const len = Math.hypot(forward, right);
+        if (len > 0) {
+          forward /= len; right /= len;
+          const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+          moveX = sinY * forward - cosY * right;
+          moveZ = cosY * forward + sinY * right;
+          const dashMult = gameState.dashTimer > 0 ? 2.6 : 1.0;
+          p.x = Math.max(-46, Math.min(46, p.x + moveX * p.spd * dashMult * dt));
+          p.z = Math.max(-46, Math.min(46, p.z + moveZ * p.spd * dashMult * dt));
+          p.yaw = Math.atan2(moveX, moveZ);
+
+          gameState.stepTimer -= dt;
+          if (gameState.stepTimer <= 0) {
+            gameState.stepTimer = 0.36;
+            AudioSys.sfxFootstep('rock');
+          }
+        }
+      }
+
+      const speedRatio = Math.min(1, Math.hypot(moveX, moveZ));
+      const { totalDef } = getComputedStats();
+
+      // Enemy AI
+      for (const e of enemies) {
+        const dx = p.x - e.x;
+        const dz = p.z - e.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 2.1 && gameState.started) {
+          e.x += (dx / dist) * e.spd * dt;
+          e.z += (dz / dist) * e.spd * dt;
+        } else if (gameState.started) {
+          e.attackSwing = Math.min(1, e.attackSwing + dt * 4);
+          const taken = Math.max(2, e.atk - totalDef * 0.45);
+          p.hp -= taken * dt * 0.85;
+          if (p.hp <= 0) {
+            // Respawn at crater camp & preserve high scores
+            recordHighScore(gameState.score, gameState.floor, gameState.kills, gameState.cycle, gameState.className);
+            p.hp = p.maxHp;
+            p.x = 0; p.z = 14;
+            showSubtitle('Humble Bravery revived Hume Castro at the camp. High scores preserved!');
+          }
+        }
+        e.attackSwing = Math.max(0, e.attackSwing - dt * 2.5);
+        e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+        if (e.rig) {
+          e.rig.root.position.set(e.x, terrainHeight(e.x, e.z) + (e.isBoss ? 2.6 : 1.25), e.z);
+          e.rig.root.rotation.y = Math.atan2(dx, dz);
+          animateRig(e.rig, t + e.x, dist > 2.1 ? 0.85 : 0, e.attackSwing, e.isBoss);
+        }
+      }
+
+      if (!useFallback2D && renderer && scene && camera) {
+        const py = terrainHeight(p.x, p.z) + 1.25;
+        playerRig.root.position.set(p.x, py, p.z);
+        playerRig.root.rotation.y = p.yaw;
+        playerRig.attackSwing = Math.max(0, (playerRig.attackSwing || 0) - dt * 3.2);
+        animateRig(playerRig, t, speedRatio, playerRig.attackSwing || 0, false);
+
+        if (slashArcMesh.material.opacity > 0) {
+          slashArcMesh.material.opacity = Math.max(0, slashArcMesh.material.opacity - dt * 4.5);
+        }
+        if (shockwaveMesh.material.opacity > 0 && shockwaveMesh.userData.radius) {
+          shockwaveMesh.userData.progress += dt * 2.4;
+          const sc = 1 + shockwaveMesh.userData.progress * shockwaveMesh.userData.radius;
+          shockwaveMesh.scale.setScalar(sc);
+          shockwaveMesh.material.opacity = Math.max(0, 1 - shockwaveMesh.userData.progress);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          pt.vy -= 14 * dt;
+          pt.mesh.position.x += pt.vx * dt;
+          pt.mesh.position.y += pt.vy * dt;
+          pt.mesh.position.z += pt.vz * dt;
+          if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            particles.splice(i, 1);
+          }
+        }
+
+        if (gameState.firstPerson) {
+          camera.position.set(p.x, py + 1.65, p.z);
+          camera.lookAt(p.x + Math.sin(p.yaw) * 12, py + 1.4, p.z + Math.cos(p.yaw) * 12);
+        } else {
+          const dist = 12.5;
+          camera.position.set(p.x - Math.sin(camYaw) * dist, py + 7.2, p.z - Math.cos(camYaw) * dist);
+          camera.lookAt(p.x, py + 1.2, p.z);
+        }
+        renderer.render(scene, camera);
+      } else {
+        // 2D fallback renderer
+        const ctx2 = canvas2d.getContext('2d');
+        ctx2.fillStyle = '#050b16';
+        ctx2.fillRect(0, 0, canvas2d.width, canvas2d.height);
+        const cx = canvas2d.width / 2, cy = canvas2d.height / 2;
+        ctx2.strokeStyle = 'rgba(45,212,191,0.3)';
+        ctx2.beginPath(); ctx2.arc(cx, cy, 220, 0, Math.PI * 2); ctx2.stroke();
+        enemies.forEach(e => {
+          ctx2.fillStyle = e.isBoss ? '#f43f5e' : '#fb7185';
+          ctx2.beginPath(); ctx2.arc(cx + (e.x - p.x) * 7, cy + (e.z - p.z) * 7, e.isBoss ? 14 : 7, 0, Math.PI * 2); ctx2.fill();
+        });
+        ctx2.fillStyle = '#2dd4bf';
+        ctx2.beginPath(); ctx2.arc(cx, cy, 9, 0, Math.PI * 2); ctx2.fill();
+      }
+
+      updateHUD();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+      if (!useFallback2D && renderer && camera) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      } else {
+        resizeFallback();
+      }
+    });
+
+    // Boot
+    AudioSys.loadPrefs();
+    renderHighScores();
+    initThree();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
